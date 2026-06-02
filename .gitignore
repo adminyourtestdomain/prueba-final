@@ -1,0 +1,39 @@
+# Environment — NUNCA versionar .env (contiene credenciales)
+.env
+.env.*
+!.env.example
+!.env.production
+
+# Dependencies
+node_modules/
+vendor/
+.venv/
+venv/
+
+# Build artifacts
+/public/build/
+/storage/*.key
+dist/
+build/
+*.pyc
+__pycache__/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Agent runs (internal)
+.agents/
+.runs/
+logs/
+
+# Framework-specific
+*.log
+*.sqlite
+storage/

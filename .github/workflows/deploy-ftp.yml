@@ -1,0 +1,88 @@
+name: Build & Deploy to HostGator via FTP
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+jobs:
+  build-and-deploy:
+    name: Build & FTP Deploy (core + public)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4.2.2
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, pdo, pdo_mysql, bcmath, zip
+
+      - name: Install PHP dependencies (production)
+        run: composer install --no-dev --optimize-autoloader --no-interaction --no-progress
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install & build frontend assets
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+
+      - name: Prepare environment
+        run: |
+          rm -f .env
+          cp .env.production .env
+          php artisan config:clear
+          php artisan route:clear
+          php artisan view:clear
+
+      - name: Ensure storage directories exist
+        run: |
+          mkdir -p storage/framework/cache/data
+          mkdir -p storage/framework/views
+          mkdir -p storage/framework/sessions
+          mkdir -p storage/framework/testing
+
+      - name: Remove dev files before deploy
+        run: |
+          rm -rf node_modules tests .gitattributes .gitignore .editorconfig phpunit.xml *.md .env.production database/database.sqlite vite.config.js package.json package-lock.json
+
+      # ── Deploy 1: Core privado (fuera del document root) ──────────────────
+      - name: FTP Deploy — Core privado
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          port: 21
+          protocol: ftp
+          local-dir: ./
+          server-dir: ${{ secrets.SERVER_CORE_DIR }}
+          exclude: |
+            **/.git*
+            **/.github*
+            **/public/**
+
+      # ── Deploy 2: Solo public/ al document root ───────────────────────────
+      - name: FTP Deploy — Archivos públicos
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          port: 21
+          protocol: ftp
+          local-dir: ./public/
+          server-dir: ${{ secrets.SERVER_PUBLIC_DIR }}
+          exclude: |
+            **/.git*
+            **/.github*
